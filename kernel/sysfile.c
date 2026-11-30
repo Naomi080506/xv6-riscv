@@ -533,5 +533,75 @@ sys_pipe(void)
 uint64
 sys_rename(void)
 {
-  return -1;   // TODO Task 2
+  char old[MAXPATH], new[MAXPATH];
+  char oname[DIRSIZ], nname[DIRSIZ];
+  struct inode *dp = 0, *ndp = 0, *ip = 0, *tp = 0;
+  struct dirent de;
+  uint ooff, noff;
+  int dlocked = 0, ilocked = 0, tlocked = 0;
+  int r = -1;
+
+  if(argstr(0, old, MAXPATH) < 0 || argstr(1, new, MAXPATH) < 0)
+    return -1;
+
+  begin_op();                                   // ONE transaction for everything
+
+  dp  = nameiparent(old, oname);                // parent of old + last name
+  ndp = nameiparent(new, nname);                // parent of new + last name
+  if(dp == 0 || ndp == 0)
+    goto out;                                   // a parent doesn't exist
+  if(dp != ndp)
+    goto out;                                   // simple case: same directory only
+  if(namecmp(oname, ".") == 0 || namecmp(oname, "..") == 0 ||
+     namecmp(nname, ".") == 0 || namecmp(nname, "..") == 0)
+    goto out;
+
+  ilock(dp); dlocked = 1;                       // parent first
+
+  // ---- look up and check: nothing on disk changes yet ----
+  if((ip = dirlookup(dp, oname, &ooff)) == 0)
+    goto out;                                   // old doesn't exist
+  tp = dirlookup(dp, nname, &noff);             // target, may be 0
+  if(tp == ip){                                 // same name or two hard links
+    r = 0;
+    goto out;
+  }
+  ilock(ip); ilocked = 1;                       // then child
+  if(ip->type == T_DIR)
+    goto out;                                   // simple case: files only
+  if(tp){
+    ilock(tp); tlocked = 1;
+    if(tp->type == T_DIR)
+      goto out;                                 // file can't replace a directory
+  }
+
+  // ---- modify: every check has passed ----
+  if(tp == 0){
+    if(dirlink(dp, nname, ip->inum) < 0)        // only step that can fail;
+      goto out;                                 // nothing changed yet
+  } else {
+    memset(&de, 0, sizeof(de));                 // overwrite target entry in place
+    de.inum = ip->inum;
+    strncpy(de.name, nname, DIRSIZ);
+    if(writei(dp, 0, (uint64)&de, noff, sizeof(de)) != sizeof(de))
+      panic("rename: writei new");
+    tp->nlink--;                                // replaced inode loses a link
+    iupdate(tp);
+  }
+  memset(&de, 0, sizeof(de));                   // remove the old entry
+  if(writei(dp, 0, (uint64)&de, ooff, sizeof(de)) != sizeof(de))
+    panic("rename: writei old");
+  // ip->nlink unchanged: one name removed, one added
+  r = 0;
+
+out:
+  if(tlocked) iunlock(tp);
+  if(ilocked) iunlock(ip);
+  if(dlocked) iunlock(dp);
+  if(tp)  iput(tp);       // may free tp's blocks: still inside the transaction
+  if(ip)  iput(ip);
+  if(dp)  iput(dp);
+  if(ndp) iput(ndp);
+  end_op();               // commit: all writes reach disk together, or none
+  return r;
 }
