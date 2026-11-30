@@ -107,6 +107,7 @@ extern uint64 sys_wait2(void); // Added prototype for wait2 system call handler
 extern uint64 sys_getprocs(void); // Add getprocs handler that is in sysproc.c
 extern uint64 sys_getpriority(void); // Add getpriority handler that is in sysproc.c
 extern uint64 sys_setpriority(void); // Add setpriority handler that is in sysproc.c
+extern uint64 sys_rename(void); // Add rename handler
 
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
@@ -138,6 +139,7 @@ static uint64 (*syscalls[])(void) = {
   [SYS_getprocs] sys_getprocs, // Add getprocs to the system call table
   [SYS_getpriority] sys_getpriority, // Add getpriority to the system call table
   [SYS_setpriority] sys_setpriority, // Add setpriority to the system call table
+  [SYS_rename] sys_rename // Add rename to the system call
   // clang-format on
 };
 

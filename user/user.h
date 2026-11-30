@@ -12,6 +12,7 @@ int wait2(int*, struct rusage*); //Add wait2 to get the cputime of the child pro
 int getprocs(struct pstat*); //Add getprocs to get the info of all the processes for ps
 int getpriority(void); // Add getpriority to get the priority of the current process
 int setpriority(int);  // Add setpriority to set the priority of the current process
+int rename(const char*, const char*); // Add rename
 int pipe(int *);
 int write(int, const void *, int);
 int read(int, void *, int);

@@ -25,3 +25,4 @@
 #define SYS_getprocs 24 // Add the system call number for getprocs
 #define SYS_getpriority 25 // Add the system call number for getpriority
 #define SYS_setpriority 26 // Add the system call number for setpriority
+#define SYS_rename 27 // Add the system call number for rename
